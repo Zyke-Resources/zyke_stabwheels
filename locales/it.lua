@@ -13,6 +13,5 @@ return {
     ["stabCancel"] = "Annulla",
 
     -- Keybinds
-    ["keybind:stabWheel"] = "Squarcia lo pneumatico di un veicolo",
     ["keybind:cancelStab"] = "Annulla l’avvicinamento a uno pneumatico",
 }

@@ -13,6 +13,5 @@ return {
     ["stabCancel"] = "キャンセル",
 
     -- Keybinds
-    ["keybind:stabWheel"] = "車両のタイヤを切り裂く",
     ["keybind:cancelStab"] = "タイヤへの移動をキャンセル",
 }

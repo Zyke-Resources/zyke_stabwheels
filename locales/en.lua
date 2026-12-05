@@ -13,6 +13,5 @@ return {
     ["stabCancel"] = "Cancel",
 
     -- Keybinds
-    ["keybind:stabWheel"] = "Slash a vehicle tire",
     ["keybind:cancelStab"] = "Cancel walking to a tire",
 }

@@ -13,6 +13,5 @@ return {
     ["stabCancel"] = "Anulează",
 
     -- Keybinds
-    ["keybind:stabWheel"] = "Taie cauciucul unui vehicul",
     ["keybind:cancelStab"] = "Anulează apropierea de un cauciuc",
 }

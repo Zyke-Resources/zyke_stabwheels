@@ -1,5 +1,5 @@
 ## Dependencies
-- https://github.com/ZykeWasTaken/zyke_lib (2.11.3 or newer, for interest point markers)
+- https://github.com/ZykeWasTaken/zyke_lib (a version with `Z.interact`, 2.13.5 or newer)
 - https://github.com/ZykeWasTaken/zyke_sounds (optional, for tire sounds)
 
 ## Usage

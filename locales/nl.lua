@@ -13,6 +13,5 @@ return {
     ["stabCancel"] = "Annuleren",
 
     -- Keybinds
-    ["keybind:stabWheel"] = "Een voertuigband lekprikken",
     ["keybind:cancelStab"] = "Lopen naar een band annuleren",
 }

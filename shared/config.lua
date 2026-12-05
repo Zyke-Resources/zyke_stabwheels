@@ -15,7 +15,8 @@ Config.Settings = {
     },
 
     -- How players pick a tire to slash:
-    -- "point" shows the stab key on each tire through zyke_lib interest points
+    -- "point" marks each tire, through zyke_lib's interaction points or sleepless_interact when the server runs it.
+    -- The key is zyke_lib's interactKey
     -- "target" adds a slash option to the target menu instead, needs ox_target or qb-target and falls back to points without one
     interaction = "point",
 

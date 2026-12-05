@@ -13,6 +13,5 @@ return {
     ["stabCancel"] = "Atšaukti",
 
     -- Keybinds
-    ["keybind:stabWheel"] = "Perpjauti transporto priemonės padangą",
     ["keybind:cancelStab"] = "Atšaukti ėjimą prie padangos",
 }

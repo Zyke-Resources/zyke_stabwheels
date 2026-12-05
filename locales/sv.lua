@@ -13,6 +13,5 @@ return {
     ["stabCancel"] = "Avbryt",
 
     -- Keybinds
-    ["keybind:stabWheel"] = "Skär sönder ett fordonsdäck",
     ["keybind:cancelStab"] = "Avbryt gången fram till ett däck",
 }

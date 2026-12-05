@@ -13,6 +13,5 @@ return {
     ["stabCancel"] = "Cancelar",
 
     -- Keybinds
-    ["keybind:stabWheel"] = "Rajar el neumático de un vehículo",
     ["keybind:cancelStab"] = "Cancelar el acercamiento a un neumático",
 }

@@ -13,6 +13,5 @@ return {
     ["stabCancel"] = "Zrušit",
 
     -- Keybinds
-    ["keybind:stabWheel"] = "Proříznout pneumatiku vozidla",
     ["keybind:cancelStab"] = "Zrušit přesun k pneumatice",
 }

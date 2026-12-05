@@ -13,6 +13,5 @@ return {
     ["stabCancel"] = "İptal",
 
     -- Keybinds
-    ["keybind:stabWheel"] = "Bir aracın lastiğini kes",
     ["keybind:cancelStab"] = "Lastiğe yürümeyi iptal et",
 }

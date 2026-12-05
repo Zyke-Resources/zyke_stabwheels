@@ -13,6 +13,5 @@ return {
     ["stabCancel"] = "Abbrechen",
 
     -- Keybinds
-    ["keybind:stabWheel"] = "Einen Fahrzeugreifen aufschlitzen",
     ["keybind:cancelStab"] = "Gang zum Reifen abbrechen",
 }

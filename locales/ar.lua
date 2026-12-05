@@ -13,6 +13,5 @@ return {
     ["stabCancel"] = "إلغاء",
 
     -- Keybinds
-    ["keybind:stabWheel"] = "ثقب إطار مركبة",
     ["keybind:cancelStab"] = "إلغاء التوجه إلى إطار",
 }

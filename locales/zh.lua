@@ -13,6 +13,5 @@ return {
     ["stabCancel"] = "取消",
 
     -- Keybinds
-    ["keybind:stabWheel"] = "割破车辆轮胎",
     ["keybind:cancelStab"] = "取消走向轮胎",
 }

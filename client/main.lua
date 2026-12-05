@@ -1,20 +1,17 @@
--- Marks every intact tire on nearby vehicles while a slashing weapon is held; aiming at one shows
--- the stab key there through zyke_lib interest points, and pressing it walks the player up beside
--- the tire to stab it. With the target interaction a target menu option starts the stab instead
+-- Marks every intact tire on nearby vehicles while a slashing weapon is held, through Z.interact:
+-- the server's interaction system shows each tire, and using one walks the player up beside it to
+-- stab it. With the target interaction the tires are one option in the vehicle's target menu instead
 -- Either way the server validates the hit and bursts the tire on the vehicle's owner
 
-local stabKey = "zyke_stabwheels_stab"
 local cancelKey = "zyke_stabwheels_cancel"
 local cancelMouseKey = "zyke_stabwheels_cancelmouse"
 local cancelPromptId = "cancelStab"
-local markerSet = "wheels"
 -- Vehicles whose origin is further away than this get no markers
 local searchDistance = 6.0
 -- Metres from the player a tire can be stabbed at
 local stabReach = 1.5
 -- Markers show a little past the reach, so the player is guided over before they can stab
 local markerDistance = 3.0
-local refreshInterval = 250
 -- A line of sight ray ending this close to a hub still sees it, since the tire wall sits in between
 local sightTolerance = 0.5
 -- Idle ring opacity of a tire that can't be slashed, so the ones that can stand out
@@ -42,14 +39,8 @@ local reasonHints = {
     vehicleMoving = "hint:vehicleMoving",
 }
 
----@type table<string, StabTarget>
-local targets = {}
 local stabbing = false
 local cancelled = false
-local markersShown = false
-local stabKeyRegistered = false
----@type integer | nil
-local vehicleTargetId
 
 ---@param ped integer
 ---@return boolean canStab
@@ -72,15 +63,19 @@ local function isHubVisible(point, origin, ped)
     return (hit ~= true and hit ~= 1) or #(hitCoords - point) <= sightTolerance
 end
 
----@param markers InterestPoint[]
+-- The intact tires of a vehicle the player is close to and can see
 ---@param vehicle integer
----@param reason? string @ Locale key for why the tires can't be slashed
----@param pedCoords vector3
----@param origin vector3
----@param ped integer
-local function addWheelMarkers(markers, vehicle, reason, pedCoords, origin, ped)
-    local label = T("stabWheel")
-    local hint = reason and reasonHints[reason] and T(reasonHints[reason]) or nil
+---@return InteractionSpot[] spots
+local function getWheelSpots(vehicle)
+    local spots = {}
+    local reason = GetStabBlockReason(vehicle)
+    if (reason and not Config.Settings.alwaysShowMarkers) then return spots end
+
+    local ped = PlayerPedId()
+    local pedCoords = GetEntityCoords(ped)
+    local origin = GetFinalRenderedCamCoord()
+    -- A target menu opens on what the player looks at and walks them over from marker range
+    local isTarget = Z.interact.getSystem() == "target"
 
     for i = 1, #StabWheels do
         local wheel = StabWheels[i]
@@ -89,59 +84,33 @@ local function addWheelMarkers(markers, vehicle, reason, pedCoords, origin, ped)
         if (boneIndex ~= -1 and not IsVehicleTyreBurst(vehicle, wheel.index, false)) then
             local hub = GetWorldPositionOfEntityBone(vehicle, boneIndex)
 
-            if (#(hub - pedCoords) <= markerDistance and isHubVisible(hub, origin, ped)) then
-                local id = vehicle .. ":" .. wheel.index
-                local offset = GetOffsetFromEntityGivenWorldCoords(vehicle, hub.x, hub.y, hub.z)
-
-                targets[id] = {vehicle = vehicle, index = wheel.index, offset = offset}
-                markers[#markers + 1] = {
-                    id = id,
-                    entity = vehicle,
-                    offset = offset,
-                    key = "+" .. stabKey,
-                    label = label,
-                    hint = hint,
+            if (#(hub - pedCoords) <= markerDistance and (isTarget or isHubVisible(hub, origin, ped))) then
+                spots[#spots + 1] = {
+                    id = wheel.index,
+                    coords = hub,
+                    reach = isTarget and markerDistance or stabReach,
+                    showDistance = markerDistance,
                     opacity = reason and blockedOpacity or nil,
-                    reach = stabReach,
+                    data = {vehicle = vehicle, index = wheel.index, offset = GetOffsetFromEntityGivenWorldCoords(vehicle, hub.x, hub.y, hub.z), reason = reason},
                 }
             end
         end
     end
+
+    return spots
 end
 
-local function refreshMarkers()
-    targets = {}
+---@return boolean offered
+local function canOfferWheels()
+    return canPedStab(PlayerPedId())
+end
 
-    local ped = PlayerPedId()
+---@param ctx InteractionContext
+---@return string? hint @ Why the tire can't be slashed
+local function getWheelHint(ctx)
+    local hint = ctx.data.reason and reasonHints[ctx.data.reason]
 
-    if (not canPedStab(ped)) then
-        if (markersShown) then
-            markersShown = false
-            Z.clearInterestPoints(markerSet)
-        end
-
-        return
-    end
-
-    local pedCoords = GetEntityCoords(ped)
-    local origin = GetFinalRenderedCamCoord()
-    local vehicles = GetGamePool("CVehicle")
-    local markers = {}
-
-    for i = 1, #vehicles do
-        local vehicle = vehicles[i]
-
-        if (#(GetEntityCoords(vehicle) - pedCoords) <= searchDistance) then
-            local reason = GetStabBlockReason(vehicle)
-
-            if (not reason or Config.Settings.alwaysShowMarkers) then
-                addWheelMarkers(markers, vehicle, reason, pedCoords, origin, ped)
-            end
-        end
-    end
-
-    markersShown = true
-    Z.setInterestPoints(markerSet, markers, {aim = true})
+    return hint and T(hint) or nil
 end
 
 -- Beside the tire on the outside of the vehicle, so middle wheels work the same as the corners;
@@ -257,94 +226,30 @@ local function stabWheel(target)
     RemoveAnimDict(animDict)
 end
 
----@param target StabTarget
-local function startStab(target)
-    -- Set before anything yields, so a second press can not start another stab
-    stabbing = true
-
-    if (markersShown) then
-        markersShown = false
-        Z.clearInterestPoints(markerSet)
-    end
-
-    -- Key and target callbacks come in from zyke_lib and the stab yields through the walk and the animation
-    CreateThread(function()
-        stabWheel(target)
-        stabbing = false
-    end)
-end
-
-local function onStabPressed()
-    -- Read at the press, so it is the tire shown on the marker right now
-    local id = Z.getAimedInterestPoint(markerSet)
-    local target = id and targets[id]
-    if (not target or not DoesEntityExist(target.vehicle)) then return end
-    if (not canPedStab(PlayerPedId())) then return end
+---@param ctx InteractionContext
+---@return boolean? started @ False when the tire can't be slashed right now
+local function startStab(ctx)
+    ---@type StabTarget
+    local target = ctx.data
+    if (not DoesEntityExist(target.vehicle) or not canPedStab(PlayerPedId())) then return end
     if (IsVehicleTyreBurst(target.vehicle, target.index, false)) then return end
 
+    -- Read again at the press, as the vehicle can have driven off since the tire was marked
     local reason = GetStabBlockReason(target.vehicle)
 
     if (reason) then
-        Z.shakeInterestPoint(markerSet, id)
         Z.notify(reason)
 
-        return
+        return false
     end
 
-    startStab(target)
-end
+    -- Set before anything yields, so a second press can not start another stab
+    stabbing = true
 
--- The intact tire in marker range closest to the point
----@param ped integer
----@param vehicle integer
----@param point vector3
----@return StabTarget? target
-local function getClosestTire(ped, vehicle, point)
-    local pedCoords = GetEntityCoords(ped)
-    local closest, closestDistance
+    Z.interact.refresh()
+    stabWheel(target)
 
-    for i = 1, #StabWheels do
-        local wheel = StabWheels[i]
-        local boneIndex = GetEntityBoneIndexByName(vehicle, wheel.bone)
-
-        if (boneIndex ~= -1 and not IsVehicleTyreBurst(vehicle, wheel.index, false)) then
-            local hub = GetWorldPositionOfEntityBone(vehicle, boneIndex)
-            local distance = #(hub - point)
-
-            if (#(hub - pedCoords) <= markerDistance and (not closestDistance or distance < closestDistance)) then
-                closest = {vehicle = vehicle, index = wheel.index, offset = GetOffsetFromEntityGivenWorldCoords(vehicle, hub.x, hub.y, hub.z)}
-                closestDistance = distance
-            end
-        end
-    end
-
-    return closest
-end
-
----@param vehicle integer
----@return boolean canInteract
-local function canTargetVehicle(vehicle)
-    local ped = PlayerPedId()
-    if (not canPedStab(ped)) then return false end
-    if (not Config.Settings.alwaysShowMarkers and GetStabBlockReason(vehicle)) then return false end
-
-    return getClosestTire(ped, vehicle, GetEntityCoords(ped)) ~= nil
-end
-
----@param data table | integer @ ox_target passes a table with the entity and the aimed coords, qb-target only the entity
-local function onTargetSelected(data)
-    local vehicle = type(data) == "table" and data.entity or data
-    local ped = PlayerPedId()
-    if (not DoesEntityExist(vehicle) or not canPedStab(ped)) then return end
-
-    -- Without aimed coords the tire closest to the player is slashed
-    local target = getClosestTire(ped, vehicle, type(data) == "table" and data.coords or GetEntityCoords(ped))
-    if (not target) then return end
-
-    local reason = GetStabBlockReason(vehicle)
-    if (reason) then Z.notify(reason) return end
-
-    startStab(target)
+    stabbing = false
 end
 
 local function onCancelPressed()
@@ -356,40 +261,28 @@ local function registerCancelKeys()
     Z.registerKey(cancelMouseKey, "MOUSE_RIGHT", T("keybind:cancelStab"), onCancelPressed, nil, "mouse_button")
 end
 
--- Only registered for interaction points, so target mode does not list a key that does nothing
-local function registerStabKey()
-    stabKeyRegistered = true
-
-    Z.registerKey(stabKey, "E", T("keybind:stabWheel"), onStabPressed)
-end
-
----@return integer | nil targetId
-local function addVehicleTarget()
-    return Z.target.addGlobalVehicle({
-        distance = markerDistance,
+-- Also run on a language change, as a target menu keeps the label it was added with
+local function registerWheels()
+    Z.interact.add("wheels", {
+        scope = "vehicle",
+        spots = getWheelSpots,
+        enabled = canOfferWheels,
+        showDistance = searchDistance,
         options = {
-            {
-                icon = "fas fa-scissors",
-                label = T("stabWheel"),
-                canInteract = canTargetVehicle,
-                onSelect = onTargetSelected,
-            },
+            {id = "stab", label = T("stabWheel"), icon = "fas fa-scissors", hint = getWheelHint, onSelect = startStab},
         },
     })
 end
 
+Z.interact.configure({style = Config.Settings.interaction == "target" and "target" or "point"})
+
 registerCancelKeys()
+registerWheels()
 
 -- Key descriptions and the target option keep the text they were registered with
 Z.onLanguageChange(function()
     registerCancelKeys()
-
-    if (stabKeyRegistered) then registerStabKey() end
-    if (not vehicleTargetId) then return end
-
-    Z.target.remove(vehicleTargetId)
-
-    vehicleTargetId = addVehicleTarget()
+    registerWheels()
 end)
 
 -- The server sends this to whoever owns the vehicle, since only the owner's tire damage replicates
@@ -406,23 +299,4 @@ RegisterNetEvent("zyke_stabwheels:BurstTire", function(netId, tireIndex, alarmSe
     SetVehicleAlarm(vehicle, true)
     SetVehicleAlarmTimeLeft(vehicle, alarmSeconds * 1000)
     StartVehicleAlarm(vehicle)
-end)
-
-CreateThread(function()
-    -- zyke_lib picks the target system while it loads
-    while (not HasLoaderFinished) do Wait(100) end
-
-    if (Config.Settings.interaction == "target") then
-        vehicleTargetId = addVehicleTarget()
-        if (vehicleTargetId) then return end
-
-        print(("^3[%s] interaction is set to \"target\" but neither ox_target nor qb-target is started, using interaction points^7"):format(ResName))
-    end
-
-    registerStabKey()
-
-    while (true) do
-        refreshMarkers()
-        Wait(refreshInterval)
-    end
 end)

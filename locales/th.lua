@@ -13,6 +13,5 @@ return {
     ["stabCancel"] = "ยกเลิก",
 
     -- Keybinds
-    ["keybind:stabWheel"] = "กรีดยางรถ",
     ["keybind:cancelStab"] = "ยกเลิกการเดินไปที่ยาง",
 }

@@ -13,6 +13,5 @@ return {
     ["stabCancel"] = "Cancelar",
 
     -- Keybinds
-    ["keybind:stabWheel"] = "Furar o pneu de um veículo",
     ["keybind:cancelStab"] = "Cancelar a ida até um pneu",
 }
